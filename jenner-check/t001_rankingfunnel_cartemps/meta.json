@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_rankingfunnel_cartemps",
+  "source_file": "sasfiles/rankingfunnel.sas",
+  "source_blob_sha": "4c9bce381bed533b7fad8782815e2d7867ceb14f",
+  "source_commit": "74195a1c6b43be14d4bf4a77e00e75dc50274ea8",
+  "notes": "Funnel plot of group means (IML + SGPLOT); script run unmodified up to the commented-out alternatives"
+}

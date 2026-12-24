@@ -1,0 +1,138 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* stand-in for Adoptions.csv, which proc import read from a local path */
+5          data Adoptions;
+6            input Events Trials;
+7            datalines;
+16         ;
+17         run;
+
+NOTE: The data set WORK.ADOPTIONS has 8 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+18         proc iml;
+19         use Adoptions;
+20         read all var {Events Trials};
+21         close Adoptions;
+22
+23         /* 1. Compute observed proportions */
+24         Proportion = Events/ Trials;
+25
+26         /* 2. compute overall proportion */
+27         theta = sum(Events) / sum(Trials);
+28         Expected = theta * Trials;
+29
+30         /* write theta to macro to use as reference line */
+31         call symputx("AvgProp", theta);
+32
+33         /* write results to data set */
+34         results = Proportion || Expected;
+35         labels = {"Proportion" "Expected"};
+36         create Stats from results[colname=labels];
+37         append from results;
+38         close;
+39
+40         /* 3. compute confidence limits for range of sample size */
+41         /*    Notice that these limits do not depend on the data,
+42               although we use theta = average proportion as a "target" */
+43         /* plot limits at equally spaced points between min & max */
+44         minN = min(Trials); maxN = max(Trials);
+45         n = T( do(minN, maxN, (maxN-minN)/20) );
+46         n = round(n); /* binomial parameter must be integer */
+47         p = {0.001 0.025 0.975 0.999}; /* lower/upper limits */
+48         /* compute matrix with four columns, one for each CL */
+49         limits = j(nrow(n), ncol(p));
+50         do i = 1 to ncol(p);
+51            r = quantile("binom", p[i], theta, n);
+52            /* adjust quantiles according to method in Appendix A.1.1
+53               Spiegelhalter (2005) p. 1197 */
+54            numer = cdf("binom", r  , theta, n) - p[i];
+55            denom = cdf("binom", r  , theta, n) -
+56                    cdf("binom", r-1, theta, n);
+57            alpha = numer / denom;
+58            limits[,i] = (r-alpha)/n;
+59         end;
+60
+61         /* write these control limits to data set */
+62         results = n || limits;
+63         labels = {"N" "L3sd" "L2sd" "U2sd" "U3sd"};
+64         create Limits from results[colname=labels];
+65         append from results;
+66         close;
+67         quit;
+
+NOTE: Invalid argument to function QUANTILE('binom',0.001,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function QUANTILE('binom',0.025,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function QUANTILE('binom',0.975,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function QUANTILE('binom',0.999,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: Invalid argument to function CDF('binom',.,0.32808398950131235,.).
+NOTE: PROCEDURE IML used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+68
+69         /* merge data with proportions */
+70         data Adoptions; merge Adoptions Stats; run;
+
+NOTE: There were 8 observations read from the data set WORK.ADOPTIONS.
+NOTE: There were 8 observations read from the data set WORK.STATS.
+NOTE: The data set WORK.ADOPTIONS has 8 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+71         /* append control limits */
+72         data Funnel; set Adoptions Limits; run;
+
+NOTE: There were 8 observations read from the data set WORK.ADOPTIONS.
+NOTE: There were 21 observations read from the data set WORK.LIMITS.
+NOTE: The data set WORK.FUNNEL has 29 observations and 9 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+73
+74         /* 4. Plot proportions versus sample size. Overlay control limits */
+75         proc sgplot data=Funnel;
+76         band x=N lower=L3sd upper=U3sd /
+77              nofill lineattrs=(color=lipk)
+78         /*   fill fillattrs=GraphConfidence2 */
+79         /*   outline lineattrs=GraphPrediction */
+80              legendlabel="99.8% limits" name="band99";
+81         band x=N lower=L2sd upper=U2sd /
+82              nofill lineattrs=(color=gray)
+83         /*   fill fillattrs=GraphConfidence*/
+84         /*   outline lineattrs=GraphPrediction */
+85              legendlabel="95% limits" name="band95";
+86         refline &AvgProp / axis=y;
+87         scatter x=Trials y=Proportion;
+88         keylegend "band95" "band99" / location=inside
+89              position=bottomright;
+90         yaxis grid values=(0.3 to 1 by 0.1); xaxis grid;
+91         run;
+NOTE: Listing image output written to ./ods_output/sgplot.svg.
+NOTE: PROCEDURE SGPLOT used (Total process time):
+      real time           0.05 seconds
+      cpu time            0.05 seconds
+      
+
+92

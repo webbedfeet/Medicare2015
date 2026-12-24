@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_multilevel_gee_model1",
+  "source_file": "sasfiles/proj4_multilevel.sas",
+  "source_blob_sha": "0cfa15dc5e23b4eb83b518128528df795556c46b",
+  "source_commit": "74195a1c6b43be14d4bf4a77e00e75dc50274ea8",
+  "notes": "Model 1 GEE Poisson (PROC GENMOD, REPEATED) on 48 mock rows standing in for sh026544.project4_hrr_end15"
+}

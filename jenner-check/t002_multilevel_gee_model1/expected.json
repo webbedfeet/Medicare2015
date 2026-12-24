@@ -1,0 +1,18 @@
+{
+  "_captured_at": "2026-12-24T15:58:27.217216Z",
+  "_captured_run_id": "r_b602bb45e2b0494597b4edc7aefb5952",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.MOD1_OUT has 48 observations and 9 variables.",
+    "NOTE: Algorithm converged."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

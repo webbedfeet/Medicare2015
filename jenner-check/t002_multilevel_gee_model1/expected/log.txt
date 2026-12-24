@@ -1,0 +1,60 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* mock input standing in for sh026544.project4_hrr_end15 */
+5          libname sh026544 ".";
+NOTE: Libref SH026544 was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_b602bb45e2b0494597b4edc7aefb5952
+6          data sh026544.project4_hrr_end15;
+7            do hrr = 1 to 6;
+8              do i = 1 to 8;
+9                bene_id = hrr*100 + i;
+10               male = (mod(i,2)=0);
+11               race = 1 + mod(i+hrr,3);
+12               agecat = 1 + mod(i,4);
+13               personyrs = 1 + mod(i*hrr,3)/2;
+14               tka = (mod(i*7+hrr*3, 10) < agecat);
+15               output;
+16             end;
+17           end;
+18           drop i;
+19         run;
+
+NOTE: The data set SH026544.PROJECT4_HRR_END15 has 48 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+20
+21         data proj4_hrr_end15;
+22         	set sh026544.project4_hrr_end15;
+23         	ltime = log(personyrs);
+24         run;
+
+NOTE: There were 48 observations read from the data set SH026544.PROJECT4_HRR_END15.
+NOTE: The data set WORK.PROJ4_HRR_END15 has 48 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+25
+26         /* Age, sex, race (Model 1)*/
+27         proc genmod data=proj4_hrr_end15;
+28         	class male race(ref='1') bene_id hrr agecat;
+29         	model tka = agecat*male race*male / dist=poisson offset=ltime;
+30         	repeated subject=bene_id(hrr)/ corr=exch corrw;
+31         	output out=mod1_out pred=Predicted;
+32         run;
+NOTE: Algorithm converged.
+NOTE: Algorithm converged.
+NOTE: The scale parameter was held fixed.
+NOTE: The data set WORK.MOD1_OUT has 48 observations and 9 variables.
+NOTE: PROCEDURE GENMOD used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

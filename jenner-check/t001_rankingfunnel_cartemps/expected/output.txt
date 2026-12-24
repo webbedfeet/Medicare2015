@@ -1,0 +1,16 @@
+                                                                                 15:58 Thursday, December 24, 2026     1
+
+  color            n mean   sem
+ black             8 137.3  3.6
+ burgundy          4 133.9  4.6
+ green             4 130.9  7.3
+ gray              6 130.5  2.5
+ blue              7 129.3  3.9
+ red               6 128.5  2.9
+ tan               4 116.1  5.1
+ silver            6 107.9  3.2
+ white             7  98.4  1.8
+
+     y       StdDev
+ 123.40385  15.582808
+

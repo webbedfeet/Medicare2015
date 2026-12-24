@@ -1,0 +1,158 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* Rick Wicklin, 13 April, 2011.
+5             SAS program to create a funnel plot of group means.
+6             The "funnel" limits are computed according to
+7             the usual CI for means:
+8                mean(x) +/- z_alpha s / sqrt(n)
+9             where
+10            mean(x) is the overall mean
+11            z_alpha is the 1-alpha quantile for the normal distribution
+12            s       is the overall sample standard deviation
+13            n       is the number of observations
+14
+15            This computation (but not the data) appears in the following paper:
+16            D. Spiegelhalter (2005), _Statistics in Medicine_,
+17            http://medicine.cf.ac.uk/media/filer_public/2010/09/24/spiegelhalter_stats_in_med_funnel_plots.pdf
+18         */
+19         title "Temperatures of Car Roofs";
+20         title2 "71 Degrees (F) in the Shade";
+21
+22         /*
+23         Data from Clark Andersen, posted on
+24         http://www.stat.columbia.edu/~cook/movabletype/archives/2011/03/a_possible_reso.html
+25         */
+26         data CarTemps;
+27         /** MISSOVER option ==> read a missing
+28             value when beyond the record **/
+29         infile datalines missover;
+30         input color $8. Temperature @;
+31
+32         /** read until we get a missing value **/
+33         do while (^missing(Temperature));
+34           output;
+35           input Temperature @;
+36         end;
+37         datalines;
+47         ;
+48         run;
+
+NOTE: The data set WORK.CARTEMPS has 52 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+49
+50         title; title2;
+51         proc iml;
+52         use CarTemps;
+53         read all var {Color Temperature};
+54         close CarTemps;
+55
+56         /**********************************************************************/
+57         /** IMPORTANT: The VAR function was introduced in SAS/IML 9.22.      **/
+58         /** For SAS/IML versions prior to 9.22, uncomment the following code **/
+59         /**********************************************************************/
+60         /**
+61         start Var(x);
+62            mean = x[:,];
+63            countn = j(1, ncol(x));
+64            do i = 1 to ncol(x);
+65               countn[i] = sum(x[,i]^=.);
+66            end;
+67            var = (x-mean)[##,] / (countn-1);
+68         return ( var );
+69         finish;
+70         **/
+71
+72         /** for each car color, compute the mean and
+73             standard error of the mean **/
+74         u = unique(Color); /** unique colors **/
+75         p = ncol(u); /** how many colors? **/
+76         mean = j(p,1); sem = j(p,1); n = j(p,1);
+77         do i = 1 to p;
+78            idx = loc(Color=u[i]);
+79            n[i] = ncol(idx);
+80            T = Temperature[idx];
+81            mean[i] = T[:];
+82            sem[i] = sqrt(var(T)/n[i]);
+83         end;
+84
+85         /** print means and stderrs in descending order **/
+86         call sortndx(jdx, mean, 1, 1);
+87         /** reorder all the values **/
+88         color = u[jdx];   n = n[jdx];
+89         mean = mean[jdx]; sem = sem[jdx];
+90         print color n mean[format=5.1] sem[format=4.1];
+91         /** save to data set **/
+92         create Temp var {color n mean sem};
+93         append;
+94         close Temp;
+95
+96
+97
+98         /** compute overall mean and variance **/
+99         y = Temperature[:];
+100        s = sqrt(var(Temperature));
+101        print y s[label="StdDev"];
+102
+103        /** confidence limits for a range of sample sizes **/
+104        n = T( do(3, 8.5, 0.1) );
+105        p = {0.001 0.025 0.975 0.999}; /** lower/upper limits **/
+106        z = quantile("normal", p);
+107        /** compute 56 x 4 matrix that contains confidence limits
+108            for n = 3 to 8.5 by 0.1 **/
+109        limits = y + s/sqrt(n)*z;
+110
+111        /** write to data set **/
+112        d = n || limits;
+113        varNames = {"N" "L998" "L95" "U95" "U998"};
+114        create Bounds from d[c=varNames];
+115        append from d;
+116        close Bounds;
+117        quit;
+
+NOTE: PROCEDURE IML used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+118
+119        data All;
+120        set Temp Bounds;
+121        run;
+
+NOTE: There were 9 observations read from the data set WORK.TEMP.
+NOTE: There were 56 observations read from the data set WORK.BOUNDS.
+NOTE: The data set WORK.ALL has 65 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+122
+123        proc sgplot data=All;
+124        scatter x=N y=Mean /datalabel=Color;
+125        refline 123.4 / axis=y;
+126        band x=N lower=L95 upper=U95 / nofill
+127           name="CI95" LegendLabel="95% limits"
+128           lineattrs=(color=gray);
+129        band x=N lower=L998 upper=U998 / nofill
+130           name="CI998" LegendLabel="99.8% limits"
+131           lineattrs=(pattern=dash color=gray);
+132        xaxis label="Number of Cars";
+133        yaxis label="Average Temperature";
+134        keylegend "CI998" "CI95" /
+135           location=inside position=TopRight
+136           across=1;
+137        run;
+NOTE: Listing image output written to ./ods_output/sgplot.svg.
+NOTE: PROCEDURE SGPLOT used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.06 seconds
+      
+
+138
